@@ -1,6 +1,6 @@
 -- ============================================================================
 -- DE TAI 13: PHI VAN CHUYEN VA NGAY GIAO HANG
--- Tep: 04_procedures.sql
+-- Procedure 1: TAO DON VAN MOI
 -- Tac gia: Thanh
 -- ============================================================================
 
@@ -123,6 +123,8 @@ BEGIN
         'Tong so don da cap nhat: %', v_so_don_cap_nhat;
 END;
 $$;
+
+
 -- ============================================================================
 -- DE TAI 13: PHI VAN CHUYEN VA NGAY GIAO HANG
 -- Tac gia: Bao

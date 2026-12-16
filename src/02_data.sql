@@ -45,7 +45,7 @@ INSERT INTO khachhang (ho_ten, so_dien_thoai, dia_chi) VALUES
 ('Vo Ngoc Tram', '0935999000', '90 Le Van Hien, Ngu Hanh Son, Da Nang'),
 ('Dang Hoang Phuc', '0977123456', '56 Tran Phu, Nha Trang, Khanh Hoa');
 
--- 5. Du lieu bang BANGGIACUOC (21 dong)
+-- 5. Du lieu bang BANGGIACUOC (20 dong)
 INSERT INTO banggiacuoc (ma_vung, ma_dv, khoi_luong_tu, khoi_luong_den, don_gia) VALUES
 ('V1', 'TK', 0.00, 2.00, 15000),
 ('V1', 'TK', 2.00, 5.00, 22000),
