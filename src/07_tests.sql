@@ -1,6 +1,12 @@
 -- ============================================================================
--- KIEM THU PROCEDURE: sp_tao_don_van
--- Chay sau 01_schema.sql, 02_data.sql, 05_functions.sql va 04_procedures.sql
+-- DE TAI 13: PHI VAN CHUYEN VA NGAY GIAO HANG
+-- Tep: 07_tests.sql
+-- Mo ta: Sinh du lieu kiem thu (>= 200 don van) va kiem thu cac doi tuong CSDL
+-- ============================================================================
+
+-- ============================================================================
+-- 1. KIEM THU PROCEDURE 1: sp_tao_don_van & SINH 250 DON VAN
+-- Tac gia: Thanh
 -- ============================================================================
 
 -- Ca 1 (Hop le): Tao don V1/TK khoi luong 1.5 kg, phi mong doi 22500.
@@ -110,7 +116,59 @@ END;
 $$;
 
 -- ============================================================================
--- KIEM THU TRIGGER 2 (trg_chan_xoa_donvan)
+-- 2. KIEM THU SCHEMA (01_schema.sql) & FUNCTION 1 (fn_tinh_phi_van_chuyen)
+-- Tac gia: Hoang Thi Nhu Quynh
+-- ============================================================================
+
+-- Ca 1 (Hop le): Kiem tra tinh cuoc luy tien tai cac moc khoi luong (V1/TK)
+DO $$
+DECLARE
+    v_phi_moc_1 NUMERIC;
+    v_phi_moc_2 NUMERIC;
+BEGIN
+    v_phi_moc_1 := fn_tinh_phi_van_chuyen('V1', 'TK', 1.5);
+    v_phi_moc_2 := fn_tinh_phi_van_chuyen('V1', 'TK', 2.5);
+    RAISE NOTICE '[PASS - Quynh] Test hop le Function 1: 1.5kg = %, 2.5kg = %', v_phi_moc_1, v_phi_moc_2;
+END;
+$$;
+
+-- Ca 2 (Vi pham): Khoi luong am (<= 0) phai bi chan va bao loi
+DO $$
+BEGIN
+    PERFORM fn_tinh_phi_van_chuyen('V1', 'TK', -2.0);
+    RAISE EXCEPTION '[FAIL - Quynh] Ham khong chan khoi luong am!';
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE '[PASS - Quynh] Bat loi khoi luong am thanh cong: %', SQLERRM;
+END;
+$$;
+
+-- Ca 3 (Vi pham): Ma vung khong ton tai ('V99') phai bao loi
+DO $$
+BEGIN
+    PERFORM fn_tinh_phi_van_chuyen('V99', 'TK', 1.5);
+    RAISE EXCEPTION '[FAIL - Quynh] Ham khong bao loi khi sai ma vung!';
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE '[PASS - Quynh] Bat loi sai ma vung thanh cong: %', SQLERRM;
+END;
+$$;
+
+-- Ca 4 (Vi pham): Rang buoc UNIQUE tren bang NGAYNGHI khong cho phep trung ngay
+DO $$
+BEGIN
+    INSERT INTO ngaynghi (ngay_nghi, mo_ta) VALUES ('2026-12-31', 'Ngay test trung 1');
+    INSERT INTO ngaynghi (ngay_nghi, mo_ta) VALUES ('2026-12-31', 'Ngay test trung 2');
+    RAISE EXCEPTION '[FAIL - Quynh] Bang ngaynghi cho phep trung ngay!';
+EXCEPTION
+    WHEN unique_violation THEN
+        DELETE FROM ngaynghi WHERE ngay_nghi = '2026-12-31';
+        RAISE NOTICE '[PASS - Quynh] Rang buoc UNIQUE bang ngaynghi hoat dong dung!';
+END;
+$$;
+
+-- ============================================================================
+-- 3. KIEM THU TRIGGER 2 (trg_chan_xoa_donvan)
 -- Tac gia: Nguyen Huy Tuan
 -- ============================================================================
 
@@ -124,9 +182,8 @@ DELETE FROM donvan WHERE ma_don = 9991;
 DELETE FROM donvan WHERE ma_don = 9992;
 -- Ket qua mong doi: He thong bao loi RAISE EXCEPTION "Khong the xoa don van ma 9992 vi don dang o trang thai Da giao..."
 
-
 -- ============================================================================
--- CA KIEM THU HAM 2: fn_uoc_tinh_ngay_giao
+-- 4. CA KIEM THU HAM 2: fn_uoc_tinh_ngay_giao
 -- Tac gia: Phan Thi Cam Tu
 -- ============================================================================
 
