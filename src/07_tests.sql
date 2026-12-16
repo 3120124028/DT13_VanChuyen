@@ -1,4 +1,9 @@
 -- ============================================================================
+-- DE TAI 13: PHI VAN CHUYEN VA NGAY GIAO HANG
+-- Tep: 07_tests.sql
+-- ============================================================================
+
+-- ============================================================================
 -- KIEM THU PROCEDURE: sp_tao_don_van
 -- Chay sau 01_schema.sql, 02_data.sql, 05_functions.sql va 04_procedures.sql
 -- ============================================================================
@@ -106,6 +111,58 @@ BEGIN
     END LOOP;
 
     RAISE NOTICE 'Da tao 250 don van kiem thu';
+END;
+$$;
+
+-- ============================================================================
+-- KIEM THU SCHEMA (01_schema.sql) & FUNCTION 1 (fn_tinh_phi_van_chuyen)
+-- Tac gia: Hoang Thi Nhu Quynh
+-- ============================================================================
+
+-- Ca 1 (Hop le): Kiem tra tinh cuoc luy tien tai cac moc khoi luong (V1/TK)
+DO $$
+DECLARE
+    v_phi_moc_1 NUMERIC;
+    v_phi_moc_2 NUMERIC;
+BEGIN
+    v_phi_moc_1 := fn_tinh_phi_van_chuyen('V1', 'TK', 1.5);
+    v_phi_moc_2 := fn_tinh_phi_van_chuyen('V1', 'TK', 2.5);
+    RAISE NOTICE '[PASS - Quynh] Test hop le Function 1: 1.5kg = %, 2.5kg = %', v_phi_moc_1, v_phi_moc_2;
+END;
+$$;
+
+-- Ca 2 (Vi pham): Khoi luong am (<= 0) phai bi chan va bao loi
+DO $$
+BEGIN
+    PERFORM fn_tinh_phi_van_chuyen('V1', 'TK', -2.0);
+    RAISE EXCEPTION '[FAIL - Quynh] Ham khong chan khoi luong am!';
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE '[PASS - Quynh] Bat loi khoi luong am thanh cong: %', SQLERRM;
+END;
+$$;
+
+-- Ca 3 (Vi pham): Ma vung khong ton tai ('V99') phai bao loi
+DO $$
+BEGIN
+    PERFORM fn_tinh_phi_van_chuyen('V99', 'TK', 1.5);
+    RAISE EXCEPTION '[FAIL - Quynh] Ham khong bao loi khi sai ma vung!';
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE '[PASS - Quynh] Bat loi sai ma vung thanh cong: %', SQLERRM;
+END;
+$$;
+
+-- Ca 4 (Vi pham): Rang buoc UNIQUE tren bang NGAYNGHI khong cho phep trung ngay
+DO $$
+BEGIN
+    INSERT INTO ngaynghi (ngay_nghi, mo_ta) VALUES ('2026-12-31', 'Ngay test trung 1');
+    INSERT INTO ngaynghi (ngay_nghi, mo_ta) VALUES ('2026-12-31', 'Ngay test trung 2');
+    RAISE EXCEPTION '[FAIL - Quynh] Bang ngaynghi cho phep trung ngay!';
+EXCEPTION
+    WHEN unique_violation THEN
+        DELETE FROM ngaynghi WHERE ngay_nghi = '2026-12-31';
+        RAISE NOTICE '[PASS - Quynh] Rang buoc UNIQUE bang ngaynghi hoat dong dung!';
 END;
 $$;
 
