@@ -115,3 +115,33 @@ BEGIN
     RETURN v_ngay_du_kien;
 END;
 $$;
+-- ============================================================================
+-- Tac gia: Quìn Trần
+-- Function 3: Thong ke doanh thu theo vung giao hang
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION fn_thong_ke_doanh_thu_theo_vung()
+RETURNS TABLE (
+    ma_vung VARCHAR,
+    ten_vung VARCHAR,
+    tong_so_don BIGINT,
+    tong_doanh_thu NUMERIC
+)
+LANGUAGE plpgsql
+STABLE
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        v.ma_vung,
+        v.ten_vung,
+        COUNT(d.ma_don),
+        COALESCE(SUM(d.phi_van_chuyen), 0)
+    FROM vung_giaohang v
+    LEFT JOIN donvan d
+        ON v.ma_vung = d.ma_vung
+        AND d.trang_thai = 'Da giao'
+    GROUP BY v.ma_vung, v.ten_vung
+    ORDER BY COALESCE(SUM(d.phi_van_chuyen), 0) DESC;
+END;
+$$;
