@@ -123,3 +123,88 @@ BEGIN
         'Tong so don da cap nhat: %', v_so_don_cap_nhat;
 END;
 $$;
+-- ============================================================================
+-- DE TAI 13: PHI VAN CHUYEN VA NGAY GIAO HANG
+-- Tac gia: Bao
+-- Procedure 3: Dieu chinh bang gia cuoc
+-- ============================================================================
+
+CREATE OR REPLACE PROCEDURE sp_dieu_chinh_bang_gia(
+    IN p_ma_vung VARCHAR(10) DEFAULT NULL,
+    IN p_ma_dv VARCHAR(10) DEFAULT NULL,
+    IN p_khoi_luong_tu NUMERIC(10, 2) DEFAULT NULL,
+    IN p_khoi_luong_den NUMERIC(10, 2) DEFAULT NULL,
+    IN p_ty_le_dieu_chinh NUMERIC(6, 4) DEFAULT NULL,
+    IN p_don_gia_moi NUMERIC(12, 2) DEFAULT NULL,
+    INOUT p_so_bac_cap_nhat INT DEFAULT 0
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_count INT := 0;
+BEGIN
+    p_so_bac_cap_nhat := 0;
+
+    -- 1. Kiem tra tham so dieu chinh: chon 1 trong 2 cach (ty le % hoac don gia moi)
+    IF (p_ty_le_dieu_chinh IS NULL AND p_don_gia_moi IS NULL)
+       OR (p_ty_le_dieu_chinh IS NOT NULL AND p_don_gia_moi IS NOT NULL) THEN
+        RAISE EXCEPTION 'Phai truyen dung mot trong hai tham so: p_ty_le_dieu_chinh hoac p_don_gia_moi';
+    END IF;
+
+    IF p_ty_le_dieu_chinh IS NOT NULL AND p_ty_le_dieu_chinh <= -1 THEN
+        RAISE EXCEPTION 'Ty le dieu chinh (%) khong hop le (khong duoc giam >= 100%%)', p_ty_le_dieu_chinh;
+    END IF;
+
+    IF p_don_gia_moi IS NOT NULL AND p_don_gia_moi <= 0 THEN
+        RAISE EXCEPTION 'Don gia moi (%) phai lon hon 0', p_don_gia_moi;
+    END IF;
+
+    IF p_khoi_luong_tu IS NOT NULL AND p_khoi_luong_den IS NOT NULL
+       AND p_khoi_luong_den <= p_khoi_luong_tu THEN
+        RAISE EXCEPTION 'Khoi luong den (%) phai lon hon khoi luong tu (%)', p_khoi_luong_den, p_khoi_luong_tu;
+    END IF;
+
+    -- 2. Kiem tra ma vung / ma dv neu co truyen
+    IF p_ma_vung IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM vung_giaohang WHERE ma_vung = p_ma_vung
+    ) THEN
+        RAISE EXCEPTION 'Ma vung "%" khong ton tai', p_ma_vung;
+    END IF;
+
+    IF p_ma_dv IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM loaidichvu WHERE ma_dv = p_ma_dv
+    ) THEN
+        RAISE EXCEPTION 'Ma dich vu "%" khong ton tai', p_ma_dv;
+    END IF;
+
+    -- 3. Cap nhat bang gia cuoc theo dieu kien loc
+    IF p_ty_le_dieu_chinh IS NOT NULL THEN
+        UPDATE banggiacuoc
+        SET don_gia = ROUND(don_gia * (1 + p_ty_le_dieu_chinh), 2)
+        WHERE (p_ma_vung IS NULL OR ma_vung = p_ma_vung)
+          AND (p_ma_dv IS NULL OR ma_dv = p_ma_dv)
+          AND (p_khoi_luong_tu IS NULL OR khoi_luong_tu >= p_khoi_luong_tu)
+          AND (p_khoi_luong_den IS NULL OR khoi_luong_den <= p_khoi_luong_den);
+    ELSE
+        UPDATE banggiacuoc
+        SET don_gia = ROUND(p_don_gia_moi, 2)
+        WHERE (p_ma_vung IS NULL OR ma_vung = p_ma_vung)
+          AND (p_ma_dv IS NULL OR ma_dv = p_ma_dv)
+          AND (p_khoi_luong_tu IS NULL OR khoi_luong_tu >= p_khoi_luong_tu)
+          AND (p_khoi_luong_den IS NULL OR khoi_luong_den <= p_khoi_luong_den);
+    END IF;
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    p_so_bac_cap_nhat := v_count;
+
+    IF v_count = 0 THEN
+        RAISE NOTICE 'Khong co bac gia nao thoa man dieu kien de dieu chinh';
+    ELSE
+        RAISE NOTICE 'Da dieu chinh thanh cong % bac gia cuoc', v_count;
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'Khong the dieu chinh bang gia: %', SQLERRM
+            USING ERRCODE = SQLSTATE;
+END;
+$$;
