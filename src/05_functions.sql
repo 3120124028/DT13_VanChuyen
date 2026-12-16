@@ -17,6 +17,7 @@ AS $$
 DECLARE
     v_tong_phi NUMERIC(12, 2) := 0;
     v_kl_bac NUMERIC(10, 2) := 0;
+    v_khoi_luong_toi_da NUMERIC(10, 2) := 0;
     v_co_bang_gia BOOLEAN := FALSE;
     r RECORD;
 BEGIN
@@ -38,6 +39,7 @@ BEGIN
         ORDER BY khoi_luong_tu ASC
     LOOP
         v_co_bang_gia := TRUE;
+        v_khoi_luong_toi_da := GREATEST(v_khoi_luong_toi_da, r.khoi_luong_den);
 
         IF p_khoi_luong > r.khoi_luong_tu THEN
             v_kl_bac := LEAST(p_khoi_luong, r.khoi_luong_den) - r.khoi_luong_tu;
@@ -45,8 +47,18 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- 3. Bat loi neu khong tim thay bieu gia hoac tinh ra phi <= 0
-    IF NOT v_co_bang_gia OR v_tong_phi <= 0 THEN
+    -- 3. Bat loi neu khong tim thay bieu gia hoac khoi luong vuot muc da khai bao
+    IF NOT v_co_bang_gia THEN
+        RAISE EXCEPTION 'Khong tim thay bieu gia hop le cho vung % va dich vu %', p_ma_vung, p_ma_dv;
+    END IF;
+
+    IF p_khoi_luong > v_khoi_luong_toi_da THEN
+        RAISE EXCEPTION
+            'Khoi luong % vuot muc toi da % kg cho vung % va dich vu %',
+            p_khoi_luong, v_khoi_luong_toi_da, p_ma_vung, p_ma_dv;
+    END IF;
+
+    IF v_tong_phi <= 0 THEN
         RAISE EXCEPTION 'Khong tim thay bieu gia hop le cho vung % va dich vu %', p_ma_vung, p_ma_dv;
     END IF;
 
@@ -113,5 +125,35 @@ BEGIN
     END LOOP;
 
     RETURN v_ngay_du_kien;
+END;
+$$;
+-- ============================================================================
+-- Tac gia: Quìn Trần
+-- Function 3: Thong ke doanh thu theo vung giao hang
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION fn_thong_ke_doanh_thu_theo_vung()
+RETURNS TABLE (
+    ma_vung VARCHAR,
+    ten_vung VARCHAR,
+    tong_so_don BIGINT,
+    tong_doanh_thu NUMERIC
+)
+LANGUAGE plpgsql
+STABLE
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        v.ma_vung,
+        v.ten_vung,
+        COUNT(d.ma_don),
+        COALESCE(SUM(d.phi_van_chuyen), 0)
+    FROM vung_giaohang v
+    LEFT JOIN donvan d
+        ON v.ma_vung = d.ma_vung
+        AND d.trang_thai = 'Da giao'
+    GROUP BY v.ma_vung, v.ten_vung
+    ORDER BY COALESCE(SUM(d.phi_van_chuyen), 0) DESC;
 END;
 $$;

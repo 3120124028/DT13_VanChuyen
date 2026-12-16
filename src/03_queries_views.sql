@@ -90,3 +90,51 @@ FROM banggiacuoc
 EXCEPT
 SELECT DISTINCT ma_vung 
 FROM donvan;
+
+
+-- ============================================================================
+-- Tac gia: Thanh
+-- VIEW: Tra cuu thong tin chi tiet don van
+-- ============================================================================
+
+CREATE OR REPLACE VIEW vw_chi_tiet_don_van AS
+SELECT
+    d.ma_don,
+    k.ho_ten,
+    k.so_dien_thoai,
+    v.ten_vung,
+    dv.ten_dv,
+    d.khoi_luong,
+    d.ngay_gui,
+    d.ngay_giao_du_kien,
+    d.phi_van_chuyen,
+    d.trang_thai
+FROM donvan d
+JOIN khachhang k
+    ON d.ma_kh = k.ma_kh
+JOIN vung_giaohang v
+    ON d.ma_vung = v.ma_vung
+JOIN loaidichvu dv
+    ON d.ma_dv = dv.ma_dv;
+
+
+-- ============================================================================
+-- Tac gia: Quin Tran
+-- MATERIALIZED VIEW: Thong ke doanh thu theo thang va vung
+-- ============================================================================
+
+CREATE MATERIALIZED VIEW mv_doanh_thu_theo_thang AS
+SELECT
+    DATE_TRUNC('month', d.ngay_gui)::DATE AS thang,
+    v.ma_vung,
+    v.ten_vung,
+    COUNT(d.ma_don) AS tong_so_don,
+    SUM(d.phi_van_chuyen) AS tong_doanh_thu
+FROM donvan d
+JOIN vung_giaohang v
+    ON d.ma_vung = v.ma_vung
+WHERE d.trang_thai = 'Da giao'
+GROUP BY
+    DATE_TRUNC('month', d.ngay_gui)::DATE,
+    v.ma_vung,
+    v.ten_vung;
