@@ -53,3 +53,65 @@ BEGIN
     RETURN ROUND(v_tong_phi, 2);
 END;
 $$;
+
+-- Tac gia: Phan Thi Cam Tu
+-- Mo ta: Function 2 - Uoc tinh ngay giao hang bo qua Chu nhat va ngay nghi le
+CREATE OR REPLACE FUNCTION fn_uoc_tinh_ngay_giao(
+    p_ngay_gui DATE,
+    p_ma_vung VARCHAR(10),
+    p_ma_dv VARCHAR(10)
+)
+RETURNS DATE
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    v_ngay_chuan INT;
+    v_he_so NUMERIC(3, 2);
+    v_so_ngay_can_giao INT;
+    v_ngay_du_kien DATE := p_ngay_gui;
+    v_so_ngay_da_dem INT := 0;
+BEGIN
+    -- 1. Kiem tra du lieu dau vao co ban
+    IF p_ngay_gui IS NULL THEN
+        RAISE EXCEPTION 'Loi: Ngay gui khong duoc de trong (NULL).';
+    END IF;
+
+    -- 2. Lay so ngay giao chuan theo vung
+    SELECT so_ngay_giao_du_kien INTO v_ngay_chuan
+    FROM vung_giaohang
+    WHERE ma_vung = p_ma_vung;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Loi: Ma vung "%" khong ton tai trong he thong.', p_ma_vung;
+    END IF;
+
+    -- 3. Lay he so thoi gian theo loai dich vu
+    SELECT he_so_thoi_gian INTO v_he_so
+    FROM loaidichvu
+    WHERE ma_dv = p_ma_dv;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Loi: Ma dich vu "%" khong ton tai trong he thong.', p_ma_dv;
+    END IF;
+
+    -- 4. Tinh tong so ngay lam viec can thiet (lam tron len, toi thieu 1 ngay)
+    v_so_ngay_can_giao := GREATEST(1, CEIL(v_ngay_chuan * v_he_so)::INT);
+
+    -- 5. Vong lap cong tung ngay va bo qua Chu nhat (DOW = 0) cung ngay nghi le
+    WHILE v_so_ngay_da_dem < v_so_ngay_can_giao LOOP
+        v_ngay_du_kien := v_ngay_du_kien + 1;
+
+        IF EXTRACT(DOW FROM v_ngay_du_kien) <> 0
+           AND NOT EXISTS (
+               SELECT 1
+               FROM ngaynghi nn
+               WHERE nn.ngay_nghi = v_ngay_du_kien
+           ) THEN
+            v_so_ngay_da_dem := v_so_ngay_da_dem + 1;
+        END IF;
+    END LOOP;
+
+    RETURN v_ngay_du_kien;
+END;
+$$;
