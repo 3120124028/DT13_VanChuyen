@@ -61,7 +61,6 @@ EXECUTE FUNCTION fn_kiem_tra_banggiacuoc();
 -- TRIGGER 3: Ghi nhat ky khi trang thai don van thay doi (AFTER UPDATE)
 -- Tac gia: Bao
 -- ============================================================================
-
 CREATE OR REPLACE FUNCTION fn_ghi_nhat_ky_trang_thai_donvan()
 RETURNS TRIGGER
 LANGUAGE plpgsql
