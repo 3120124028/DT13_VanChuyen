@@ -1,4 +1,115 @@
 -- ============================================================================
+-- KIEM THU PROCEDURE: sp_tao_don_van
+-- Chay sau 01_schema.sql, 02_data.sql, 05_functions.sql va 04_procedures.sql
+-- ============================================================================
+
+-- Ca 1 (Hop le): Tao don V1/TK khoi luong 1.5 kg, phi mong doi 22500.
+DO $$
+DECLARE
+    v_ma_don INT;
+    v_phi_van_chuyen NUMERIC(12, 2);
+    v_ngay_gui DATE;
+    v_ngay_giao_du_kien DATE;
+BEGIN
+    CALL sp_tao_don_van(1, 'V1', 'TK', 1.5, v_ma_don);
+
+    SELECT phi_van_chuyen, ngay_gui, ngay_giao_du_kien
+    INTO v_phi_van_chuyen, v_ngay_gui, v_ngay_giao_du_kien
+    FROM donvan
+    WHERE ma_don = v_ma_don;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'FAIL: Procedure khong tao don van';
+    END IF;
+
+    IF v_phi_van_chuyen <> 22500 THEN
+        RAISE EXCEPTION 'FAIL: Phi mong doi 22500, nhan duoc %', v_phi_van_chuyen;
+    END IF;
+
+    IF v_ngay_giao_du_kien <> fn_uoc_tinh_ngay_giao(v_ngay_gui, 'V1', 'TK') THEN
+        RAISE EXCEPTION 'FAIL: Ngay giao du kien khong khop voi function';
+    END IF;
+
+    RAISE NOTICE 'PASS: Tao don hop le, ma don %', v_ma_don;
+END;
+$$;
+
+-- Ca 2 (Vi pham): Khoi luong 0 kg phai bi tu choi va khong tao don.
+DO $$
+DECLARE
+    v_ma_don INT;
+    v_thong_bao_loi TEXT;
+    v_so_don_truoc INT;
+    v_so_don_sau INT;
+BEGIN
+    SELECT COUNT(*) INTO v_so_don_truoc
+    FROM donvan;
+
+    BEGIN
+        CALL sp_tao_don_van(1, 'V1', 'TK', 0, v_ma_don);
+    EXCEPTION
+        WHEN OTHERS THEN
+            GET STACKED DIAGNOSTICS v_thong_bao_loi = MESSAGE_TEXT;
+    END;
+
+    IF v_thong_bao_loi IS NULL THEN
+        RAISE EXCEPTION 'FAIL: Procedure chap nhan khoi luong 0';
+    END IF;
+
+    IF v_thong_bao_loi NOT LIKE '%Khoi luong don hang phai lon hon 0%' THEN
+        RAISE EXCEPTION 'FAIL: Loi khong dung nhu mong doi: %', v_thong_bao_loi;
+    END IF;
+
+    SELECT COUNT(*) INTO v_so_don_sau
+    FROM donvan;
+
+    IF v_so_don_sau <> v_so_don_truoc THEN
+        RAISE EXCEPTION 'FAIL: Don van loi da duoc ghi vao bang donvan';
+    END IF;
+
+    RAISE NOTICE 'PASS: Tu choi khoi luong 0';
+END;
+$$;
+
+-- Tao 250 don thu bang generate_series, luan phien khach hang trong du lieu mau.
+DO $$
+DECLARE
+    v_so_khach_hang INT;
+    v_ma_kh INT;
+    v_ma_don INT;
+    r RECORD;
+BEGIN
+    SELECT COUNT(*) INTO v_so_khach_hang
+    FROM khachhang;
+
+    IF v_so_khach_hang = 0 THEN
+        RAISE EXCEPTION 'Khong co khach hang de tao du lieu kiem thu';
+    END IF;
+
+    FOR r IN
+        SELECT n
+        FROM generate_series(1, 250) AS series(n)
+    LOOP
+        SELECT ma_kh INTO v_ma_kh
+        FROM khachhang
+        ORDER BY ma_kh
+        LIMIT 1
+        OFFSET ((r.n - 1) % v_so_khach_hang);
+
+        CALL sp_tao_don_van(
+            v_ma_kh,
+            'V1',
+            'TK',
+            0.5 + (r.n % 5) * 0.5,
+            v_ma_don
+        );
+    END LOOP;
+
+    RAISE NOTICE 'Da tao 250 don van kiem thu';
+END;
+$$;
+
+-- ============================================================================
 -- KIEM THU TRIGGER 2 (trg_chan_xoa_donvan)
 -- Tac gia: Nguyen Huy Tuan
 -- ============================================================================
